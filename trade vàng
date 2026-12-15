@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAU/USD M5 — Cây Nến Chạy Liên Tục &amp; Tín Hiệu MT5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            app: {
+              bg: '#090d16',
+              card: '#111827',
+              box: '#182234',
+              line: '#26334d',
+              gold: '#f5b942',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-app-bg text-slate-100 font-sans antialiased min-h-screen p-3 sm:p-5">
+  <div class="max-w-6xl mx-auto space-y-4">
+
+    <!-- 1. THANH ĐẦU TRANG: Tên app, trạng thái chạy & đồng hồ M5 -->
+    <header class="bg-app-card border border-app-line rounded-2xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold text-white">XAU/USD Khung M5 (5 Phút)</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">
+            MT5 • 5M
+          </span>
+          <span id="statusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+            ĐANG CHẠY LIÊN TỤC
+          </span>
+        </div>
+        <p id="sourceInfoText" class="text-xs text-slate-400 mt-1">
+          Chế độ bám sát nến M5 MetaTrader • Đang lắng nghe dữ liệu MT5 (xauusd_mt5_live_feed_v1) hoặc nhập tay OHLC
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3 bg-app-box border border-app-line rounded-xl px-3.5 py-2 self-start md:self-auto font-mono">
+        <div>
+          <span class="block text-[10px] text-slate-400 uppercase font-sans">Giờ VN</span>
+          <strong id="vnClock" class="text-sm sm:text-base text-white">--:--:--</strong>
+        </div>
+        <div class="h-7 w-px bg-app-line"></div>
+        <div>
+          <span class="block text-[10px] text-slate-400 uppercase font-sans">Đóng nến M5</span>
+          <strong id="m5Timer" class="text-sm sm:text-base text-amber-300">05:00</strong>
+        </div>
+        <div class="h-7 w-px bg-app-line"></div>
+        <div>
+          <span class="block text-[10px] text-slate-400 uppercase font-sans">Giá hiện tại</span>
+          <strong id="headerPrice" class="text-sm sm:text-base text-emerald-400">3704.00</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- Thông báo phản hồi khi bấm nút -->
+    <div id="actionNotice" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-sky-500/15 text-sky-200 border border-sky-500/35 flex items-center justify-between">
+      <span id="actionNoticeText">Đã thực hiện.</span>
+      <button id="btnCloseNotice" type="button" class="text-xs font-bold text-sky-300 hover:text-white ml-3">Đóng</button>
+    </div>
+
+    <!-- 2. CÁC NÚT ĐIỀU KHIỂN CHÍNH (Tất cả đều ấn được & thực hiện ngay) -->
+    <section class="bg-app-card border border-app-line rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnToggleRun" type="button"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">
+          Tạm dừng bám MT5
+        </button>
+
+        <button id="btnSyncGold" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 transition cursor-pointer">
+          Đọc dữ liệu MT5 ngay
+        </button>
+
+        <button id="btnSyncGold" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 transition cursor-pointer">
+          Cập nhật giá vàng quốc tế
+        </button>
+
+        <button id="btnSnap3704" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition cursor-pointer">
+          Bám giá MT5 3704.00
+        </button>
+
+        <button id="btnCloseCandleNow" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer">
+          Đóng nến &amp; Lưu ngay
+        </button>
+
+        <button id="btnMarkUp" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition cursor-pointer">
+          Ghi nến sau: TĂNG
+        </button>
+
+        <button id="btnMarkDown" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 transition cursor-pointer">
+          Ghi nến sau: GIẢM
+        </button>
+
+        <button id="btnAutoCheck" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-app-box hover:bg-slate-700 text-slate-100 border border-app-line transition cursor-pointer">
+          Đối chiếu Đúng/Sai
+        </button>
+
+        <button id="btnExportCsv" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-app-box hover:bg-slate-700 text-amber-300 border border-app-line transition cursor-pointer">
+          Tải CSV
+        </button>
+
+        <button id="btnResetAll" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition cursor-pointer">
+          Đặt lại từ đầu
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1">
+        <label class="inline-flex items-center gap-2">
+          <span>Tốc độ nhấp nháy nến:</span>
+          <select id="speedSelect" class="bg-app-box border border-app-line rounded-lg px-2.5 py-1 font-mono text-amber-300">
+            <option value="500">0.5 giây (Rất nhanh)</option>
+            <option value="1000" selected>1.0 giây (Mượt)</option>
+            <option value="2000">2.0 giây</option>
+          </select>
+        </label>
+
+        <label class="inline-flex items-center gap-2">
+          <span>Biên độ dao động nến:</span>
+          <select id="volSelect" class="bg-app-box border border-app-line rounded-lg px-2.5 py-1 font-mono text-sky-300">
+            <option value="0.6">Nhẹ (0.6x)</option>
+            <option value="1.0" selected>Vừa (1.0x)</option>
+            <option value="1.8">Mạnh - Phiên Mỹ (1.8x)</option>
+          </select>
+        </label>
+
+        <label class="inline-flex items-center gap-2">
+          <span>Vốn ($):</span>
+          <input id="capitalInput" type="number" min="50" step="50" value="1000"
+            class="w-24 bg-app-box border border-app-line rounded-lg px-2.5 py-1 font-mono text-white" />
+        </label>
+
+        <label class="inline-flex items-center gap-2">
+          <input id="allowSimFallbackChk" type="checkbox" checked class="rounded accent-amber-400" />
+          <span>Tự chạy nhịp giá khi chưa có feed MT5</span>
+        </label>
+      </div>
+
+      <!-- Khung dán / nhập nhanh nến & giá trực tiếp từ MetaTrader (M5) -->
+      <div class="bg-app-box border border-app-line rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-amber-300">
+            Nạp nến / tick M5 từ MetaTrader (nhập tay hoặc dán JSON/CSV: time,open,high,low,close)
+          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnOpenBridgeModal" type="button"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 transition cursor-pointer">
+              Mã MQL5 / Python đẩy từ MT5
+            </button>
+            <button id="btnApplyMt5Feed" type="button"
+              class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer">
+              Áp dụng dữ liệu MT5
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs font-mono">
+          <input id="mt5OpenInput" type="number" step="0.01" placeholder="Open MT5"
+            class="bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-white" />
+          <input id="mt5HighInput" type="number" step="0.01" placeholder="High MT5"
+            class="bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-white" />
+          <input id="mt5LowInput" type="number" step="0.01" placeholder="Low MT5"
+            class="bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-white" />
+          <input id="mt5CloseInput" type="number" step="0.01" placeholder="Bid/Close MT5"
+            class="bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-emerald-300 font-bold" />
+          <input id="mt5TimeInput" type="text" placeholder="HH:MM (VN)"
+            class="bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-slate-200" />
+          <button id="btnPushMt5Tick" type="button"
+            class="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 font-sans font-bold cursor-pointer">
+            Cập nhật nến MT5
+          </button>
+        </div>
+        <input id="mt5RawFeedInput" type="text"
+          placeholder='Dán JSON từ EA/Script MT5, vd: {"time":"00:15","open":3692.1,"high":3696.4,"low":3691.0,"close":3695.2,"candles":[...]}'
+          class="w-full bg-app-card border border-app-line rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200" />
+
+        <!-- Hộp hướng dẫn & mã đẩy dữ liệu từ MetaTrader sang trình duyệt -->
+        <div id="mt5BridgePanel" class="hidden bg-app-card border border-sky-500/35 rounded-xl p-3 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-sky-300">Cách đẩy nến M5 từ MetaTrader (MT4/MT5) chạy chung với trang này</strong>
+            <div class="flex items-center gap-2">
+              <button id="btnCopyBridgeSnippet" type="button"
+                class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer">
+                Copy mã đẩy
+              </button>
+              <button id="btnCloseBridgePanel" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-semibold bg-app-box text-slate-300 border border-app-line cursor-pointer">
+                Ẩn
+              </button>
+            </div>
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            Vì trình duyệt không đọc trực tiếp phần mềm MetaTrader cài trên máy nếu không có cầu nối, bạn có thể dùng đoạn mã dưới đây (hoặc chạy script đẩy JSON/CSV vào ô trên) để cập nhật nến <span class="font-mono text-amber-300">XAUUSD M5</span> tức thì:
+          </p>
+          <pre id="mt5BridgeCode" class="bg-slate-950 border border-app-line rounded-lg p-2.5 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">// MQL5 (MT5) - Gửi giá Bid & nến M5 qua WebRequest tới local bridge hoặc ghi file CSV/JSON
+// Hoặc dùng Python MetaTrader5 push JSON vào localStorage / HTTP server:
+import json, MetaTrader5 as mt5
+
+mt5.initialize()
+rates = mt5.copy_rates_from_pos("XAUUSD", mt5.TIMEFRAME_M5, 0, 20)
+candles = [
+    {
+        "time": "M5",
+        "open": float(r["open"]),
+        "high": float(r["high"]),
+        "low": float(r["low"]),
+        "close": float(r["close"])
+    }
+    for r in rates
+]
+print(json.dumps({"candles": candles}))</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.5 KHUNG HỎI NHANH TRƯỚC KHI ĐẶT LỆNH: NÊN BUY HAY SELL? -->
+    <section class="bg-app-card border border-amber-500/35 rounded-2xl p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-amber-300">
+            Hỏi nhanh trước khi đặt lệnh: Lúc này nên BUY hay SELL?
+          </h2>
+          <p class="text-xs text-slate-400">
+            Bấm hỏi ngay theo giá hiện tại hoặc nhập mức giá bạn định vào lệnh để app chấm điểm BUY / SELL trên khung M5.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnAskNow" type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer">
+            Hỏi ngay lúc này
+          </button>
+          <button id="btnUseCurrentPrice" type="button"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-app-box hover:bg-slate-700 text-slate-200 border border-app-line transition cursor-pointer">
+            Lấy giá hiện tại
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-3">
+          <label for="askPriceInput" class="block text-xs text-slate-400 mb-1">Giá định đặt lệnh (USD)</label>
+          <input id="askPriceInput" type="number" step="0.01" placeholder="Ví dụ: 3695.50"
+            class="w-full bg-app-box border border-app-line rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-white" />
+        </div>
+        <div class="md:col-span-6">
+          <label for="askQuestionInput" class="block text-xs text-slate-400 mb-1">Câu hỏi hoặc ghi chú của bạn</label>
+          <input id="askQuestionInput" type="text" placeholder="Ví dụ: Giá này vào BUY được không hay chờ SELL?"
+            class="w-full bg-app-box border border-app-line rounded-xl px-3 py-2 text-xs sm:text-sm text-white" />
+        </div>
+        <div class="md:col-span-3 flex gap-2">
+          <button id="btnSubmitAsk" type="button"
+            class="w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">
+            Trả lời BUY / SELL
+          </button>
+        </div>
+      </div>
+
+      <!-- Các câu hỏi rủi ro & vùng an toàn bấm chọn nhanh -->
+      <div class="space-y-1.5 pt-1">
+        <span class="block text-[11px] text-slate-400">Câu hỏi rủi ro &amp; vùng an toàn bấm nhanh:</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-quick-ask="Rủi ro lớn nhất nếu đặt lệnh lúc này là gì và giá dễ quét SL vùng nào?"
+            class="quick-ask-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border border-rose-500/30 transition cursor-pointer">
+            Rủi ro &amp; vùng quét SL lúc này?
+          </button>
+          <button type="button" data-quick-ask="Vùng giá an toàn để vào lệnh M5 hiện tại ở đâu và vùng nào nguy hiểm nên tránh?"
+            class="quick-ask-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-500/30 transition cursor-pointer">
+            Vùng an toàn vs vùng nguy hiểm?
+          </button>
+          <button type="button" data-quick-ask="Nếu vào lệnh lúc này mà giá giật ngược chiều thì điểm dừng an toàn ở đâu?"
+            class="quick-ask-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-500/30 transition cursor-pointer">
+            Giá giật ngược thì dừng ở đâu?
+          </button>
+          <button type="button" data-quick-ask="Khung M5 hiện tại có dễ bị nhiễu quét thanh khoản hay gãy xu hướng không?"
+            class="quick-ask-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 border border-sky-500/30 transition cursor-pointer">
+            M5 có dễ nhiễu / gãy xu hướng?
+          </button>
+        </div>
+      </div>
+
+      <div id="askAnswerBox" class="bg-app-box border border-app-line rounded-xl p-3.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-400">Gợi ý vào lệnh:</span>
+            <span id="askVerdictBadge" class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+              BUY
+            </span>
+            <span id="askConfidenceText" class="text-xs font-mono text-amber-300">Xác suất: --%</span>
+          </div>
+          <span id="askTimeText" class="text-[11px] font-mono text-slate-400">Chờ câu hỏi</span>
+        </div>
+
+        <p id="askAnswerMain" class="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed">
+          Bấm "Hỏi ngay lúc này" hoặc nhập mức giá bạn định vào để xem nên BUY, SELL hay CHỜ cùng điểm dừng lỗ phù hợp.
+        </p>
+
+        <div id="askRiskSafeBox" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs font-mono">
+          <div id="askSafeZoneBox" class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-2 text-emerald-200">
+            <span class="block text-[10px] uppercase font-sans text-emerald-300/80">Vùng an toàn tham khảo</span>
+            <strong id="askSafeZoneText">--</strong>
+          </div>
+          <div id="askRiskAlertBox" class="bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-2 text-rose-200">
+            <span class="block text-[10px] uppercase font-sans text-rose-300/80">Cảnh báo rủi ro chính</span>
+            <strong id="askRiskAlertText">--</strong>
+          </div>
+        </div>
+
+        <div id="askPlanLine" class="text-xs font-mono text-sky-300 pt-1 border-t border-app-line/70">
+          Khoảng vào: -- | Dừng lỗ (SL): -- | Chốt lời (TP1): --
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. PHÁN ĐOÁN DỄ HIỂU: NÊN BUY HAY SELL Ở KHOẢNG NÀO, DỪNG Ở KHOẢNG NÀO & XÁC SUẤT ĐÚNG/SAI -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Thẻ A: Tín hiệu & Xác suất -->
+      <section class="bg-app-card border border-app-line rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h2 class="text-sm font-bold text-white">1. Tín hiệu &amp; Xác suất</h2>
+            <span id="signalPill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+              BUY
+            </span>
+          </div>
+          <p id="signalExplain" class="text-xs text-slate-300 leading-relaxed">
+            Đang bám sát xu hướng giá M5...
+          </p>
+        </div>
+
+        <div class="space-y-2 font-mono text-xs bg-app-box border border-app-line rounded-xl p-3">
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Xác suất TĂNG:</span>
+            <strong id="probUpVal" class="text-emerald-400">58.0%</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Xác suất GIẢM:</span>
+            <strong id="probDownVal" class="text-rose-400">42.0%</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Xác suất vào lệnh đúng:</span>
+            <strong id="winProbVal" class="text-amber-300">61.5%</strong>
+          </div>
+          <div class="flex justify-between pt-1.5 border-t border-app-line">
+            <span class="text-slate-400 font-sans">Dự đoán Đúng / Sai:</span>
+            <strong id="rightWrongGuess" class="text-emerald-300">KỲ VỌNG ĐÚNG</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Thẻ B: Nên đặt BUY / SELL ở khoảng nào -->
+      <section class="bg-app-card border border-app-line rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <span class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">
+            2. Nên đặt lệnh ở khoảng nào
+          </span>
+          <div id="entryZoneText" class="font-mono text-base sm:text-lg font-extrabold text-white">
+            3691.50 – 3695.50
+          </div>
+          <p id="entryGuideText" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+            Canh vào lệnh khi giá chạm vùng vào lệnh thuận chiều xu hướng M5.
+          </p>
+        </div>
+
+        <div class="space-y-1.5 font-mono text-xs bg-app-box border border-app-line rounded-xl p-3">
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Giá hiện tại (Close):</span>
+            <strong id="curCloseText" class="text-white">3695.50</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">EMA 20 / EMA 50:</span>
+            <strong id="curEmaText" class="text-sky-300">3691.20 / 3687.60</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">RSI (14) / ATR (14):</span>
+            <strong id="curRsiAtrText" class="text-slate-200">58.4 / 3.85</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Thẻ C: Nên dừng lỗ & chốt lời ở khoảng nào -->
+      <section class="bg-app-card border border-app-line rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <span class="block text-xs font-bold uppercase tracking-wider text-rose-400 mb-1">
+            3. Nên dừng ở khoảng nào (SL &amp; TP)
+          </span>
+          <div class="font-mono text-sm font-bold space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-400 font-sans text-xs">Dừng lỗ (Stop Loss):</span>
+              <strong id="stopLossText" class="text-rose-400 text-base">3687.40</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400 font-sans text-xs">Chốt lời TP1:</span>
+              <strong id="tp1Text" class="text-emerald-400 text-base">3700.40</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400 font-sans text-xs">Chốt lời TP2:</span>
+              <strong id="tp2Text" class="text-emerald-300 text-sm">3705.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 font-mono text-xs bg-app-box border border-app-line rounded-xl p-3">
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Khoảng cách dừng:</span>
+            <strong id="slGapText" class="text-rose-300">~6.10 USD</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Khối lượng gợi ý:</span>
+            <strong id="lotSuggestText" class="text-amber-300">0.02 lot</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400 font-sans">Lãi kỳ vọng TP1:</span>
+            <strong id="profitTp1Text" class="text-emerald-400">+$12.2</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 4.5 BIỂU ĐỒ NẾN M5 & EMA 20 / EMA 50 TRỰC QUAN -->
+    <section class="bg-app-card border border-app-line rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">Biểu đồ nến XAU/USD M5 (Live) &amp; EMA 20 / 50</h2>
+          <p class="text-xs text-slate-400">Cây nến viền vàng ngoài cùng là nến M5 đang chạy liên tục</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+          <span class="inline-flex items-center gap-1.5 text-emerald-400">
+            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> Nến tăng
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-rose-400">
+            <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span> Nến giảm
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-sky-400">
+            <span class="w-3 h-0.5 bg-sky-400 inline-block"></span> EMA 20
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-purple-400">
+            <span class="w-3 h-0.5 bg-purple-400 inline-block"></span> EMA 50
+          </span>
+        </div>
+      </div>
+
+      <div id="chartBox" class="relative w-full h-64 sm:h-72 bg-app-box border border-app-line rounded-xl overflow-hidden">
+        <canvas id="candleCanvas" class="w-full h-full block"></canvas>
+        <div id="tooltipBox"
+          class="hidden absolute z-10 pointer-events-none bg-slate-950/95 border border-app-line rounded-lg px-2.5 py-2 text-xs font-mono text-slate-100 shadow-lg">
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. BẢNG NHẬT KÝ CÁC NẾN ĐÃ LƯU & TỶ LỆ ĐÚNG / SAI -->
+    <section class="bg-app-card border border-app-line rounded-2xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-white">Nhật ký nến M5 &amp; Kết quả Đúng / Sai</h2>
+        <div class="flex flex-wrap items-center gap-3 font-mono text-xs">
+          <span class="px-2.5 py-1 rounded-lg bg-app-box border border-app-line">
+            Tổng: <strong id="sumTotal" class="text-white">0</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-app-box border border-app-line">
+            Đúng: <strong id="sumOk" class="text-emerald-400">0</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-app-box border border-app-line">
+            Sai: <strong id="sumBad" class="text-rose-400">0</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-app-box border border-app-line">
+            Tỷ lệ đúng: <strong id="sumRate" class="text-amber-300">--%</strong>
+          </span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border border-app-line rounded-xl">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm font-mono">
+          <thead>
+            <tr class="bg-app-box text-slate-400 text-[11px] uppercase border-b border-app-line">
+              <th class="py-2.5 px-3">Giờ VN</th>
+              <th class="py-2.5 px-3">Nến</th>
+              <th class="py-2.5 px-3">Close</th>
+              <th class="py-2.5 px-3">EMA20 / 50</th>
+              <th class="py-2.5 px-3">RSI</th>
+              <th class="py-2.5 px-3">XS Vào</th>
+              <th class="py-2.5 px-3">AI Nến Sau</th>
+              <th class="py-2.5 px-3">Thực Tế</th>
+              <th class="py-2.5 px-3">Kết Quả</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody" class="divide-y divide-app-line"></tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-2.5">
+        * Lưu ý: Dữ liệu và tín hiệu chỉ mang tính tham khảo, nghiên cứu và mô phỏng giao dịch trên MetaTrader, không phải lời khuyên đầu tư tài chính.
+      </p>
+    </section>
+
+  </div>
+
+  <script>
+    const LOG_STORAGE_KEY = "xauusd_m5_simple_live_logs_v1";
+    const MT5_FEED_STORAGE_KEY = "xauusd_mt5_live_feed_v1";
+    const MT5_CHANNEL_NAME = "xauusd_mt5_m5_sync_channel";
+    let mt5BroadcastChannel = null;
+    try {
+      if ("BroadcastChannel" in window) {
+        mt5BroadcastChannel = new BroadcastChannel(MT5_CHANNEL_NAME);
+      }
+    } catch (e) {
+      mt5BroadcastChannel = null;
+    }
+
+    let isRunning = true;
+    let hasExternalMt5Feed = false;
+    let tickTimerId = null;
+    let clockTimerId = null;
+    let lastM5Slot = "";
+    let lastRefPrice = 3704.00;
+    let priceAnchor = 3704.00;
+    let closedCandles = [];
+    let liveCandle = null;
+    let savedLogs = [];
+    let canvasPoints = [];
+    let hoverIdx = -1;
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function getVnNow() {
+      return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+    }
+
+    function getM5SlotStartDate(d = getVnNow()) {
+      const slotMin = Math.floor(d.getMinutes() / 5) * 5;
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), slotMin, 0, 0);
+    }
+
+    function formatHhMm(d) {
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function formatVnTime(d = getVnNow()) {
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+
+    function showNotice(msg) {
+      const box = document.getElementById("actionNotice");
+      const txt = document.getElementById("actionNoticeText");
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function calcEmaSeries(values, period) {
+      const k = 2 / (period + 1);
+      const out = [];
+      let prev = values[0] || 3690;
+      for (let i = 0; i < values.length; i++) {
+        prev = i === 0 ? values[i] : values[i] * k + prev * (1 - k);
+        out.push(prev);
+      }
+      return out;
+    }
+
+    function calcRsiLast(closes, period = 14) {
+      if (closes.length < 2) return 52.0;
+      let gains = 0;
+      let losses = 0;
+      const start = Math.max(1, closes.length - period);
+      for (let i = start; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff > 0) gains += diff;
+        else losses += Math.abs(diff);
+      }
+      if (losses === 0) return 68.0;
+      const rs = (gains / period) / (losses / period);
+      return Math.min(85, Math.max(15, 100 - 100 / (1 + rs)));
+    }
+
+    function calcAtrLast(candles, period = 14) {
+      if (!candles.length) return 3.5;
+      const start = Math.max(0, candles.length - period);
+      let sum = 0;
+      let count = 0;
+      for (let i = start; i < candles.length; i++) {
+        const c = candles[i];
+        const prevClose = i > 0 ? candles[i - 1].close : c.open;
+        const tr = Math.max(c.high - c.low, Math.abs(c.high - prevClose), Math.abs(c.low - prevClose));
+        sum += tr;
+        count++;
+      }
+      return Math.max(0.6, count > 0 ? sum / count : 3.5);
+    }
+
+    function initInitialCandles(startPrice = 3704.00) {
+      priceAnchor = startPrice;
+      const now = getVnNow();
+      const currentSlotStart = getM5SlotStartDate(now);
+      const m5Ms = 5 * 60 * 1000;
+      let p = startPrice - 6.0;
+      closedCandles = [];
+
+      for (let i = 18; i >= 1; i--) {
+        const t = new Date(currentSlotStart.getTime() - i * m5Ms);
+        const open = p;
+        const drift = (Math.sin((18 - i) * 0.55) * 1.4) + ((Math.random() - 0.47) * 2.2);
+        const close = Math.max(500, open + drift);
+        const high = Math.max(open, close) + 0.5 + Math.random() * 1.8;
+        const low = Math.min(open, close) - 0.5 - Math.random() * 1.8;
+        closedCandles.push({
+          time: formatHhMm(t),
+          open,
+          high,
+          low,
+          close
+        });
+        p = close;
+      }
+
+      const lastC = closedCandles[closedCandles.length - 1].close;
+      const elapsedRatio = Math.min(1, Math.max(0.05, (now.getTime() - currentSlotStart.getTime()) / m5Ms));
+      const curClose = lastC + (startPrice - lastC) * elapsedRatio;
+      liveCandle = {
+        time: formatHhMm(currentSlotStart),
+        open: lastC,
+        high: Math.max(lastC, curClose) + 0.6,
+        low: Math.min(lastC, curClose) - 0.6,
+        close: curClose
+      };
+    }
+
+    function getAllBarsWithIndicators() {
+      const bars = [...closedCandles, liveCandle].filter(Boolean);
+      const closes = bars.map((b) => b.close);
+      const ema20Arr = calcEmaSeries(closes, 20);
+      const ema50Arr = calcEmaSeries(closes, 50);
+
+      return bars.map((b, idx) => ({
+        ...b,
+        ema20: ema20Arr[idx] ?? b.close,
+        ema50: ema50Arr[idx] ?? b.close,
+        isLive: idx === bars.length - 1
+      }));
+    }
+
+    function analyzeCurrentMarket() {
+      const bars = getAllBarsWithIndicators();
+      const cur = bars[bars.length - 1];
+      const closes = bars.map((b) => b.close);
+      const rsi14 = calcRsiLast(closes, 14);
+      const atr14 = calcAtrLast(bars, 14);
+      const capital = Math.max(50, parseFloat(document.getElementById("capitalInput")?.value) || 1000);
+      const riskUsd = capital * 0.01; // Rủi ro 1% vốn mỗi lệnh
+
+      const trendGap = ((cur.close - cur.ema20) / atr14) * 0.06 + ((cur.ema20 - cur.ema50) / atr14) * 0.05;
+      const rsiBias = ((rsi14 - 50) / 50) * 0.05;
+      let probUp = 0.5 + trendGap + rsiBias;
+      probUp = Math.min(0.82, Math.max(0.18, probUp));
+      const probDown = 1 - probUp;
+
+      let action = "CHỜ";
+      let explain = "Giá đang ở vùng cân bằng; theo dõi thêm để tránh vào lệnh nhiễu.";
+      let entryZone = "";
+      let entryGuide = "";
+      let slPrice = cur.close - 1.5 * atr14;
+      let tp1Price = cur.close + 1.8 * atr14;
+      let tp2Price = cur.close + 3.0 * atr14;
+      let slGap = 1.5 * atr14;
+
+      if (probUp >= 0.54 && cur.close >= cur.ema20) {
+        action = "BUY";
+        explain = `Xu hướng M5 nghiêng TĂNG: Close (${cur.close.toFixed(2)}) trên EMA20 (${cur.ema20.toFixed(2)}), xác suất tăng ${(probUp * 100).toFixed(1)}%.`;
+        const eLow = Math.min(cur.ema20, cur.close - 0.3 * atr14);
+        const eHigh = cur.close;
+        entryZone = `${eLow.toFixed(2)} – ${eHigh.toFixed(2)}`;
+        entryGuide = `Nên đặt BUY khi giá hồi nhẹ về vùng ${eLow.toFixed(2)} – ${eHigh.toFixed(2)} theo đà tăng M5.`;
+        slPrice = Math.min(cur.low - 0.3 * atr14, cur.close - 1.5 * atr14);
+        slGap = Math.max(0.6, cur.close - slPrice);
+        tp1Price = cur.close + 1.8 * atr14;
+        tp2Price = cur.close + 3.0 * atr14;
+      } else if (probDown >= 0.54 && cur.close <= cur.ema20) {
+        action = "SELL";
+        explain = `Xu hướng M5 nghiêng GIẢM: Close (${cur.close.toFixed(2)}) dưới EMA20 (${cur.ema20.toFixed(2)}), xác suất giảm ${(probDown * 100).toFixed(1)}%.`;
+        const eLow = cur.close;
+        const eHigh = Math.max(cur.ema20, cur.close + 0.3 * atr14);
+        entryZone = `${eLow.toFixed(2)} – ${eHigh.toFixed(2)}`;
+        entryGuide = `Nên đặt SELL khi giá hồi nhẹ lên vùng ${eLow.toFixed(2)} – ${eHigh.toFixed(2)} theo đà giảm M5.`;
+        slPrice = Math.max(cur.high + 0.3 * atr14, cur.close + 1.5 * atr14);
+        slGap = Math.max(0.6, slPrice - cur.close);
+        tp1Price = cur.close - 1.8 * atr14;
+        tp2Price = cur.close - 3.0 * atr14;
+      } else {
+        action = "CHỜ";
+        const buyBreak = cur.high + 0.25 * atr14;
+        const sellBreak = cur.low - 0.25 * atr14;
+        entryZone = `BUY > ${buyBreak.toFixed(2)} | SELL < ${sellBreak.toFixed(2)}`;
+        entryGuide = "Nên chờ giá phá vỡ hẳn đỉnh/đáy gần nhất rồi mới vào lệnh.";
+        slGap = 1.5 * atr14;
+        slPrice = cur.close - slGap;
+        tp1Price = cur.close + 1.8 * atr14;
+        tp2Price = cur.close + 3.0 * atr14;
+      }
+
+      const alignedTrend = (action === "BUY" && cur.close >= cur.ema50) || (action === "SELL" && cur.close <= cur.ema50);
+      let winProb = action === "CHỜ" ? 48.0 : Math.max(probUp, probDown) * 100 + (alignedTrend ? 4.0 : -4.0);
+      winProb = Math.min(82.0, Math.max(36.0, winProb));
+
+      const isGoodGuess = action !== "CHỜ" && winProb >= 58.0;
+      const guessLabel = action === "CHỜ" ? "CHƯA VÀO LỆNH" : (isGoodGuess ? "KỲ VỌNG ĐÚNG" : "DỄ SAI / CẨN TRỌNG");
+
+      // 1 lot vàng = 100 oz => $1 biến động = $100/lot
+      const lotSize = Math.max(0.01, Math.floor((riskUsd / (slGap * 100)) * 100) / 100);
+      const profitTp1 = Math.abs(tp1Price - cur.close) * 100 * lotSize;
+
+      return {
+        cur,
+        rsi14,
+        atr14,
+        probUp,
+        probDown,
+        action,
+        explain,
+        entryZone,
+        entryGuide,
+        slPrice,
+        tp1Price,
+        tp2Price,
+        slGap,
+        winProb,
+        guessLabel,
+        isGoodGuess,
+        lotSize,
+        profitTp1
+      };
+    }
+
+    function renderDashboard() {
+      const info = analyzeCurrentMarket();
+      const { cur, rsi14, atr14, probUp, probDown, action, explain, entryZone, entryGuide, slPrice, tp1Price, tp2Price, slGap, winProb, guessLabel, isGoodGuess, lotSize, profitTp1 } = info;
+
+      const askPriceEl = document.getElementById("askPriceInput");
+      if (askPriceEl && !askPriceEl.value) {
+        askPriceEl.value = cur.close.toFixed(2);
+      }
+
+      document.getElementById("headerPrice").textContent = cur.close.toFixed(2);
+      document.getElementById("headerPrice").className = "text-sm sm:text-base font-bold " + (cur.close >= cur.open ? "text-emerald-400" : "text-rose-400");
+
+      const pill = document.getElementById("signalPill");
+      pill.textContent = action;
+      pill.className = "px-3 py-1 rounded-full text-xs font-extrabold border " + (
+        action === "BUY"
+          ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+          : action === "SELL"
+          ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+          : "bg-amber-500/15 text-amber-300 border-amber-500/40"
+      );
+
+      document.getElementById("signalExplain").textContent = explain;
+      document.getElementById("probUpVal").textContent = `${(probUp * 100).toFixed(1)}%`;
+      document.getElementById("probDownVal").textContent = `${(probDown * 100).toFixed(1)}%`;
+      document.getElementById("winProbVal").textContent = `${winProb.toFixed(1)}%`;
+
+      const rwEl = document.getElementById("rightWrongGuess");
+      rwEl.textContent = guessLabel;
+      rwEl.className = action === "CHỜ" ? "text-amber-300" : (isGoodGuess ? "text-emerald-400" : "text-rose-400");
+
+      document.getElementById("entryZoneText").textContent = entryZone;
+      document.getElementById("entryGuideText").textContent = entryGuide;
+      document.getElementById("curCloseText").textContent = cur.close.toFixed(2);
+      document.getElementById("curEmaText").textContent = `${cur.ema20.toFixed(2)} / ${cur.ema50.toFixed(2)}`;
+      document.getElementById("curRsiAtrText").textContent = `${rsi14.toFixed(1)} / ${atr14.toFixed(2)}`;
+
+      document.getElementById("stopLossText").textContent = slPrice.toFixed(2);
+      document.getElementById("tp1Text").textContent = tp1Price.toFixed(2);
+      document.getElementById("tp2Text").textContent = tp2Price.toFixed(2);
+      document.getElementById("slGapText").textContent = `~${slGap.toFixed(2)} USD`;
+      document.getElementById("lotSuggestText").textContent = `${lotSize.toFixed(2)} lot`;
+      document.getElementById("profitTp1Text").textContent = `+$${profitTp1.toFixed(1)}`;
+
+      drawCandleChart(info);
+    }
+
+    function drawCandleChart(info) {
+      const box = document.getElementById("chartBox");
+      const canvas = document.getElementById("candleCanvas");
+      if (!box || !canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(260, box.clientWidth);
+      const h = Math.max(220, box.clientHeight);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      canvasPoints = [];
+
+      const bars = getAllBarsWithIndicators().slice(-24);
+      if (!bars.length) return;
+
+      const padL = 12;
+      const padR = 72;
+      const padT = 18;
+      const padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      let minP = Infinity;
+      let maxP = -Infinity;
+      bars.forEach((b) => {
+        minP = Math.min(minP, b.low, b.ema20, b.ema50);
+        maxP = Math.max(maxP, b.high, b.ema20, b.ema50);
+      });
+      if (maxP - minP < 1.0) {
+        maxP += 0.8;
+        minP -= 0.8;
+      } else {
+        const pad = (maxP - minP) * 0.14;
+        maxP += pad;
+        minP -= pad;
+      }
+
+      const toY = (price) => padT + ((maxP - price) / (maxP - minP)) * plotH;
+      const stepX = plotW / bars.length;
+
+      // Lưới ngang và giá trục phải
+      ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      for (let i = 0; i <= 4; i++) {
+        const r = i / 4;
+        const y = padT + r * plotH;
+        const val = maxP - r * (maxP - minP);
+        ctx.strokeStyle = "rgba(148,163,184,0.12)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(val.toFixed(2), w - padR + 6, y + 4);
+      }
+
+      // Vẽ từng cây nến (nến tăng xanh, nến giảm đỏ, nến cuối nhấp nháy live)
+      const candleBodyW = Math.max(5, Math.min(18, stepX * 0.58));
+
+      bars.forEach((b, idx) => {
+        const cx = padL + idx * stepX + stepX / 2;
+        const yOpen = toY(b.open);
+        const yClose = toY(b.close);
+        const yHigh = toY(b.high);
+        const yLow = toY(b.low);
+        const isBull = b.close >= b.open;
+        const color = isBull ? "#22c55e" : "#ef4444";
+
+        // Bóng nến
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, yHigh);
+        ctx.lineTo(cx, yLow);
+        ctx.stroke();
+
+        // Thân nến
+        const bodyTop = Math.min(yOpen, yClose);
+        const bodyH = Math.max(2, Math.abs(yClose - yOpen));
+        ctx.fillStyle = color;
+        ctx.fillRect(cx - candleBodyW / 2, bodyTop, candleBodyW, bodyH);
+
+        if (b.isLive) {
+          ctx.strokeStyle = "#f5b942";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - candleBodyW / 2 - 2, bodyTop - 2, candleBodyW + 4, bodyH + 4);
+        }
+
+        if (idx % 4 === 0 || idx === bars.length - 1) {
+          ctx.fillStyle = b.isLive ? "#f5b942" : "#94a3b8";
+          ctx.textAlign = "center";
+          ctx.fillText(b.isLive ? `${b.time} • LIVE` : b.time, cx, h - 8);
+        }
+
+        canvasPoints.push({ x: cx, y: yClose, bar: b });
+      });
+
+      // Vẽ EMA 20 & EMA 50
+      const drawLine = (key, stroke, dash = []) => {
+        ctx.save();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        bars.forEach((b, idx) => {
+          const x = padL + idx * stepX + stepX / 2;
+          const y = toY(b[key]);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      drawLine("ema50", "#c084fc", [4, 3]);
+      drawLine("ema20", "#38bdf8");
+
+      // Đường giá hiện tại ngang
+      if (info && info.cur) {
+        const yNow = toY(info.cur.close);
+        ctx.save();
+        ctx.strokeStyle = "#f5b942";
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padL, yNow);
+        ctx.lineTo(w - padR, yNow);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function stepLiveCandle() {
+      if (!isRunning || !liveCandle) return;
+      // Giữ mốc giờ của cây nến live luôn bám sát khung 5 phút thực tế
+      const nowSlotStr = formatHhMm(getM5SlotStartDate(getVnNow()));
+      if (!hasExternalMt5Feed && liveCandle.time !== nowSlotStr) {
+        liveCandle.time = nowSlotStr;
+      }
+
+      // Kiểm tra nếu có feed MT5 mới hơn cập nhật gần đây thì ưu tiên đồng bộ
+      if (hasExternalMt5Feed) {
+        readMt5StorageFeed(false);
+      }
+
+      const allowSimEl = document.getElementById("allowSimFallbackChk");
+      const allowSim = allowSimEl ? allowSimEl.checked : true;
+      if (!allowSim) return;
+
+      const volMult = parseFloat(document.getElementById("volSelect")?.value || "1.0");
+      const pullToAnchor = (priceAnchor - liveCandle.close) * 0.03;
+      const step = ((Math.random() - 0.495) * 1.25 * volMult) + pullToAnchor;
+
+      liveCandle.close = Math.max(500, liveCandle.close + step);
+      liveCandle.high = Math.max(liveCandle.high, liveCandle.close);
+      liveCandle.low = Math.min(liveCandle.low, liveCandle.close);
+
+      renderDashboard();
+    }
+
+    function closeLiveCandleAndRecord(actualOverride = "CHỜ_NẾN") {
+      if (!liveCandle) return;
+      const info = analyzeCurrentMarket();
+      const finished = { ...liveCandle };
+      closedCandles.push(finished);
+      if (closedCandles.length > 60) closedCandles.shift();
+
+      const dirNow = finished.close >= finished.open ? "TĂNG" : "GIẢM";
+      const timeNow = formatVnTime();
+
+      // Nếu nến trước đang CHỜ_NẾN và không truyền ghi đè, tự đối chiếu theo chiều nến vừa đóng
+      if (actualOverride === "CHỜ_NẾN" && savedLogs.length > 0 && savedLogs[savedLogs.length - 1].actual === "CHỜ_NẾN") {
+        const prev = savedLogs[savedLogs.length - 1];
+        prev.actual = dirNow;
+        prev.result = prev.ai === "CHỜ" ? "BỎ_QUA" : (prev.ai === dirNow ? "ĐÚNG" : "SAI");
+      }
+
+      const finalActual = actualOverride === "CHỜ_NẾN" ? "CHỜ_NẾN" : actualOverride;
+      const resLabel = finalActual === "CHỜ_NẾN"
+        ? "CHỜ_NẾN"
+        : (info.action === "CHỜ" ? "BỎ_QUA" : (info.action === finalActual ? "ĐÚNG" : "SAI"));
+
+      savedLogs.push({
+        time: timeNow,
+        dir: dirNow,
+        close: finished.close,
+        ema20: info.cur.ema20,
+        ema50: info.cur.ema50,
+        rsi: info.rsi14,
+        winProb: info.winProb,
+        ai: info.action,
+        actual: finalActual,
+        result: resLabel
+      });
+
+      localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(savedLogs));
+      // Mở cây nến M5 mới đúng mốc 5 phút hiện tại
+      const vn = getVnNow();
+      const slotStart = getM5SlotStartDate(vn);
+      liveCandle = {
+        time: formatHhMm(slotStart),
+        open: finished.close,
+        high: finished.close + 0.3,
+        low: finished.close - 0.3,
+        close: finished.close
+      };
+
+      renderLogs();
+      renderDashboard();
+    }
+
+    function markLastLogActual(dir) {
+      if (!savedLogs.length) {
+        closeLiveCandleAndRecord(dir);
+        showNotice(`Đã ghi nến mới và đánh dấu thực tế: ${dir}`);
+        return;
+      }
+      const last = savedLogs[savedLogs.length - 1];
+      last.actual = dir;
+      last.result = last.ai === "CHỜ" ? "BỎ_QUA" : (last.ai === dir ? "ĐÚNG" : "SAI");
+      localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(savedLogs));
+      renderLogs();
+      showNotice(`Đã cập nhật kết quả thực tế nến sau: ${dir} (${last.result})`);
+    }
+
+    function autoCheckResults() {
+      if (savedLogs.length < 2) {
+        showNotice("Cần ít nhất 2 nến trong nhật ký để tự đối chiếu Đúng/Sai.");
+        return;
+      }
+      let checked = 0;
+      for (let i = 0; i < savedLogs.length - 1; i++) {
+        if (savedLogs[i].actual === "CHỜ_NẾN") {
+          const nextDir = savedLogs[i + 1].close >= savedLogs[i].close ? "TĂNG" : "GIẢM";
+          savedLogs[i].actual = nextDir;
+          savedLogs[i].result = savedLogs[i].ai === "CHỜ" ? "BỎ_QUA" : (savedLogs[i].ai === nextDir ? "ĐÚNG" : "SAI");
+          checked++;
+        }
+      }
+      localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(savedLogs));
+      renderLogs();
+      showNotice(checked > 0 ? `Đã tự đối chiếu ${checked} nến.` : "Tất cả nến đã được đối chiếu.");
+    }
+
+    function renderLogs() {
+      const tbody = document.getElementById("logTableBody");
+      tbody.innerHTML = "";
+
+      let ok = 0;
+      let bad = 0;
+      savedLogs.forEach((r) => {
+        if (r.result === "ĐÚNG") ok++;
+        if (r.result === "SAI") bad++;
+      });
+
+      document.getElementById("sumTotal").textContent = savedLogs.length;
+      document.getElementById("sumOk").textContent = ok;
+      document.getElementById("sumBad").textContent = bad;
+      document.getElementById("sumRate").textContent = (ok + bad) > 0
+        ? `${((ok / (ok + bad)) * 100).toFixed(1)}%`
+        : "--%";
+
+      [...savedLogs].reverse().slice(0, 30).forEach((r) => {
+        const tr = document.createElement("tr");
+        const aiCls = r.ai === "BUY"
+          ? "text-emerald-300 bg-emerald-500/15 border-emerald-500/35"
+          : r.ai === "SELL"
+          ? "text-rose-300 bg-rose-500/15 border-rose-500/35"
+          : "text-amber-300 bg-amber-500/15 border-amber-500/35";
+        const resCls = r.result === "ĐÚNG"
+          ? "text-emerald-300 bg-emerald-500/15 border-emerald-500/35"
+          : r.result === "SAI"
+          ? "text-rose-300 bg-rose-500/15 border-rose-500/35"
+          : "text-slate-300 bg-slate-700/40 border-slate-600";
+
+        tr.className = "hover:bg-app-box/60";
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-slate-300">${r.time || "--"}</td>
+          <td class="py-2 px-3 ${r.dir === "TĂNG" ? "text-emerald-400" : "text-rose-400"} font-semibold">${r.dir || "--"}</td>
+          <td class="py-2 px-3 text-white font-semibold">${Number(r.close || 0).toFixed(2)}</td>
+          <td class="py-2 px-3 text-sky-300">${Number(r.ema20 || 0).toFixed(2)} / ${Number(r.ema50 || 0).toFixed(2)}</td>
+          <td class="py-2 px-3 text-slate-200">${Number(r.rsi || 50).toFixed(1)}</td>
+          <td class="py-2 px-3 text-amber-300">${Number(r.winProb || 50).toFixed(1)}%</td>
+          <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${aiCls}">${r.ai || "CHỜ"}</span></td>
+          <td class="py-2 px-3 text-slate-200">${r.actual || "CHỜ_NẾN"}</td>
+          <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${resCls}">${r.result || "CHỜ_NẾN"}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateClockAndM5() {
+      const vn = getVnNow();
+      const h = vn.getHours();
+      const m = vn.getMinutes();
+      const s = vn.getSeconds();
+
+      const clockEl = document.getElementById("vnClock");
+      if (clockEl) clockEl.textContent = `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+
+      const elapsedInSlot = (m % 5) * 60 + s;
+      const remainSec = (300 - elapsedInSlot) % 300;
+      const timerEl = document.getElementById("m5Timer");
+      if (timerEl) timerEl.textContent = `${pad2(Math.floor(remainSec / 60))}:${pad2(remainSec % 60)}`;
+
+      const slotStart = getM5SlotStartDate(vn);
+      const slotKey = `${vn.getFullYear()}-${vn.getMonth() + 1}-${vn.getDate()} ${formatHhMm(slotStart)}`;
+      if (liveCandle && !hasExternalMt5Feed && liveCandle.time !== formatHhMm(slotStart)) {
+        liveCandle.time = formatHhMm(slotStart);
+      }
+      if (lastM5Slot && slotKey !== lastM5Slot && isRunning) {
+        closeLiveCandleAndRecord("CHỜ_NẾN");
+      }
+      lastM5Slot = slotKey;
+    }
+
+    function restartTickLoop() {
+      if (tickTimerId) {
+        clearInterval(tickTimerId);
+        tickTimerId = null;
+      }
+      const toggleBtn = document.getElementById("btnToggleRun");
+      const badgeEl = document.getElementById("statusBadge");
+      const speedMs = Math.max(250, parseInt(document.getElementById("speedSelect")?.value || "1000", 10));
+
+      if (isRunning) {
+        if (toggleBtn) toggleBtn.textContent = "Tạm dừng bám MT5";
+        if (badgeEl) {
+          badgeEl.textContent = hasExternalMt5Feed ? "BÁM SÁT MT5 LIVE" : "ĐANG CHỜ / BÁM MT5";
+          badgeEl.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35";
+        }
+        tickTimerId = setInterval(stepLiveCandle, speedMs);
+      } else {
+        if (toggleBtn) toggleBtn.textContent = "Tiếp tục bám MT5";
+        if (badgeEl) {
+          badgeEl.textContent = "ĐÃ TẠM DỪNG";
+          badgeEl.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35";
+        }
+      }
+    }
+
+    function applyMt5Payload(payload, notifyMsg = "") {
+      if (!payload || typeof payload !== "object") return false;
+      const infoEl = document.getElementById("sourceInfoText");
+
+      if (Array.isArray(payload.candles) && payload.candles.length >= 1) {
+        const cleaned = payload.candles
+          .map((item) => ({
+            time: String(item.time || formatVnTime().slice(0, 5)),
+            open: Number(item.open),
+            high: Number(item.high),
+            low: Number(item.low),
+            close: Number(item.close)
+          }))
+          .filter((b) => [b.open, b.high, b.low, b.close].every((v) => typeof v === "number" && !Number.isNaN(v) && v > 0));
+
+        if (cleaned.length >= 2) {
+          closedCandles = cleaned.slice(-25, -1);
+          const last = cleaned[cleaned.length - 1];
+          liveCandle = { ...last };
+          priceAnchor = last.close;
+          lastRefPrice = last.close;
+        } else if (cleaned.length === 1) {
+          const only = cleaned[0];
+          liveCandle = { ...only };
+          priceAnchor = only.close;
+          lastRefPrice = only.close;
+        }
+      }
+
+      const cVal = Number(payload.close ?? payload.bid ?? payload.price ?? liveCandle?.close);
+      if (typeof cVal === "number" && !Number.isNaN(cVal) && cVal > 0) {
+        const prevClose = liveCandle ? liveCandle.close : cVal;
+        const oVal = Number(payload.open ?? liveCandle?.open ?? prevClose);
+        const hVal = Number(payload.high ?? Math.max(liveCandle?.high ?? cVal, oVal, cVal));
+        const lVal = Number(payload.low ?? Math.min(liveCandle?.low ?? cVal, oVal, cVal));
+        const tStr = String(payload.time || formatHhMm(getM5SlotStartDate(getVnNow())));
+
+        liveCandle = {
+          time: tStr,
+          open: !Number.isNaN(oVal) && oVal > 0 ? oVal : prevClose,
+          high: !Number.isNaN(hVal) && hVal > 0 ? hVal : Math.max(prevClose, cVal),
+          low: !Number.isNaN(lVal) && lVal > 0 ? lVal : Math.min(prevClose, cVal),
+          close: cVal
+        };
+        priceAnchor = cVal;
+        lastRefPrice = cVal;
+      }
+
+      hasExternalMt5Feed = true;
+      const normalizedFeed = {
+        ...payload,
+        time: liveCandle?.time || formatVnTime().slice(0, 5),
+        open: liveCandle?.open,
+        high: liveCandle?.high,
+        low: liveCandle?.low,
+        close: liveCandle?.close,
+        updatedAt: formatVnTime()
+      };
+      localStorage.setItem(MT5_FEED_STORAGE_KEY, JSON.stringify(normalizedFeed));
+      try {
+        if (mt5BroadcastChannel) {
+          mt5BroadcastChannel.postMessage(normalizedFeed);
+        }
+      } catch (e) {}
+
+      if (liveCandle) {
+        const setVal = (id, v) => {
+          const el = document.getElementById(id);
+          if (el) el.value = v;
+        };
+        setVal("mt5OpenInput", liveCandle.open.toFixed(2));
+        setVal("mt5HighInput", liveCandle.high.toFixed(2));
+        setVal("mt5LowInput", liveCandle.low.toFixed(2));
+        setVal("mt5CloseInput", liveCandle.close.toFixed(2));
+        setVal("mt5TimeInput", liveCandle.time);
+        const askP = document.getElementById("askPriceInput");
+        if (askP) askP.value = liveCandle.close.toFixed(2);
+      }
+
+      if (infoEl && liveCandle) {
+        infoEl.textContent = `Bám sát nến M5 MetaTrader • O:${liveCandle.open.toFixed(2)} H:${liveCandle.high.toFixed(2)} L:${liveCandle.low.toFixed(2)} C:${liveCandle.close.toFixed(2)} (${formatVnTime()})`;
+      }
+
+      restartTickLoop();
+      renderDashboard();
+      answerTradeQuestion(liveCandle?.close, document.getElementById("askQuestionInput")?.value || "");
+      if (notifyMsg) showNotice(notifyMsg);
+      return true;
+    }
+
+    function readMt5StorageFeed(notifyIfMissing = false) {
+      try {
+        const raw = localStorage.getItem(MT5_FEED_STORAGE_KEY);
+        if (!raw) {
+          if (notifyIfMissing) showNotice("Chưa có dữ liệu trong xauusd_mt5_live_feed_v1. Bạn có thể nhập OHLC hoặc dán JSON MT5 ở ô phía trên.");
+          return false;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && (typeof parsed.close === "number" || typeof parsed.bid === "number" || Array.isArray(parsed.candles))) {
+          return applyMt5Payload(parsed, notifyIfMissing ? "Đã đồng bộ nến M5 mới nhất từ dữ liệu MetaTrader." : "");
+        }
+      } catch (e) {
+        if (notifyIfMissing) showNotice("Dữ liệu MT5 trong bộ nhớ không hợp lệ.");
+      }
+      return false;
+    }
+
+    async function syncInternationalGold() {
+      if (readMt5StorageFeed(false)) {
+        showNotice(`Đã bám sát nến M5 từ feed MetaTrader (${liveCandle?.close?.toFixed(2) || ""}).`);
+        return;
+      }
+      const infoEl = document.getElementById("sourceInfoText");
+      if (infoEl && liveCandle) {
+        infoEl.textContent = `Bám sát nến M5 MetaTrader • Đang theo dõi nến ${liveCandle.time} (C: ${liveCandle.close.toFixed(2)})`;
+      }
+      showNotice("Chưa phát hiện feed MT5 mới; hãy nhập tay OHLC / dán JSON MT5 hoặc bật 'Chỉ mô phỏng khi chưa có dữ liệu MT5'.");
+    }
+
+    function answerTradeQuestion(customPrice = null, questionText = "") {
+      const info = analyzeCurrentMarket();
+      const { cur, rsi14, atr14, probUp, probDown, slGap } = info;
+      const targetPrice = typeof customPrice === "number" && !Number.isNaN(customPrice) && customPrice > 0
+        ? customPrice
+        : cur.close;
+
+      const diffFromPrice = targetPrice - cur.close;
+      const gapInAtr = Math.abs(diffFromPrice) / Math.max(atr14, 0.5);
+
+      let decision = "CHỜ";
+      let conf = 50.0;
+      let mainText = "";
+      let sl = cur.close - slGap;
+      let tp1 = cur.close + 1.8 * atr14;
+      let zoneStr = info.entryZone;
+      let safeZoneStr = "";
+      let riskAlertStr = "";
+
+      const trendBull = cur.close >= cur.ema20 && cur.ema20 >= cur.ema50;
+      const trendBear = cur.close <= cur.ema20 && cur.ema20 <= cur.ema50;
+      const highVol = atr14 >= 4.2;
+      const extremeRsi = rsi14 >= 70 || rsi14 <= 30;
+
+      if (probUp >= 0.54 && cur.close >= cur.ema20 && targetPrice <= cur.close + 0.6 * atr14) {
+        decision = "BUY";
+        conf = Math.min(82, Math.max(55, probUp * 100 + (trendBull ? 3.5 : 0) - (gapInAtr > 0.8 ? 3 : 0) - (highVol ? 2 : 0)));
+        const lowBuy = Math.min(targetPrice, cur.ema20).toFixed(2);
+        const highBuy = Math.max(targetPrice, cur.close).toFixed(2);
+        zoneStr = `${lowBuy} – ${highBuy}`;
+        sl = Math.min(targetPrice, cur.close) - Math.max(1.2 * atr14, slGap * 0.85);
+        tp1 = Math.max(targetPrice, cur.close) + 1.8 * atr14;
+        const safeLow = Math.min(cur.ema20, cur.close - 0.5 * atr14).toFixed(2);
+        const safeHigh = cur.close.toFixed(2);
+        const dangerBelow = (cur.ema50 - 0.4 * atr14).toFixed(2);
+        safeZoneStr = `BUY gần ${safeLow} – ${safeHigh} (dừng nếu thủng ${dangerBelow})`;
+        riskAlertStr = highVol
+          ? `Biến động M5 lớn (ATR ${atr14.toFixed(2)}) dễ giật quét SL trước khi tăng.`
+          : `Rủi ro đảo chiều giảm nếu nến M5 đóng cửa dưới EMA50 (${cur.ema50.toFixed(2)}).`;
+        mainText = `Nên ưu tiên BUY quanh vùng ${zoneStr}. Giá M5 đang giữ trên EMA20 (${cur.ema20.toFixed(2)}), xác suất tăng ${(probUp * 100).toFixed(1)}%, RSI ${rsi14.toFixed(1)}.`;
+      } else if (probDown >= 0.54 && cur.close <= cur.ema20 && targetPrice >= cur.close - 0.6 * atr14) {
+        decision = "SELL";
+        conf = Math.min(82, Math.max(55, probDown * 100 + (trendBear ? 3.5 : 0) - (gapInAtr > 0.8 ? 3 : 0) - (highVol ? 2 : 0)));
+        const lowSell = Math.min(targetPrice, cur.close).toFixed(2);
+        const highSell = Math.max(targetPrice, cur.ema20).toFixed(2);
+        zoneStr = `${lowSell} – ${highSell}`;
+        sl = Math.max(targetPrice, cur.close) + Math.max(1.2 * atr14, slGap * 0.85);
+        tp1 = Math.min(targetPrice, cur.close) - 1.8 * atr14;
+        const safeLow = cur.close.toFixed(2);
+        const safeHigh = Math.max(cur.ema20, cur.close + 0.5 * atr14).toFixed(2);
+        const dangerAbove = (cur.ema50 + 0.4 * atr14).toFixed(2);
+        safeZoneStr = `SELL gần ${safeLow} – ${safeHigh} (dừng nếu vượt ${dangerAbove})`;
+        riskAlertStr = highVol
+          ? `Biến động M5 mạnh (ATR ${atr14.toFixed(2)}) dễ hồi sâu quét đỉnh trước khi giảm.`
+          : `Rủi ro bật tăng lại nếu nến M5 đóng cửa trên EMA50 (${cur.ema50.toFixed(2)}).`;
+        mainText = `Nên ưu tiên SELL quanh vùng ${zoneStr}. Giá M5 đang nằm dưới EMA20 (${cur.ema20.toFixed(2)}), xác suất giảm ${(probDown * 100).toFixed(1)}%, RSI ${rsi14.toFixed(1)}.`;
+      } else {
+        decision = "CHỜ";
+        conf = Math.max(46, Math.min(54, Math.max(probUp, probDown) * 100));
+        sl = cur.close - slGap;
+        tp1 = cur.close + 1.8 * atr14;
+        const waitLow = (cur.close - 0.6 * atr14).toFixed(2);
+        const waitHigh = (cur.close + 0.6 * atr14).toFixed(2);
+        safeZoneStr = `Vùng nhiễu ${waitLow} – ${waitHigh}: nên đứng ngoài chờ xác nhận rõ.`;
+        riskAlertStr = extremeRsi
+          ? `RSI đang ở vùng nhạy cảm (${rsi14.toFixed(1)}), vào lệnh giữa nhịp dễ bị giật hai đầu.`
+          : `Tín hiệu M5 chưa đồng thuận (P_Tăng ${(probUp * 100).toFixed(1)}% / P_Giảm ${(probDown * 100).toFixed(1)}%), dễ dính whipsaw.`;
+        mainText = `Chưa nên vội BUY hay SELL tại ${targetPrice.toFixed(2)}. Tín hiệu M5 chưa đủ đồng thuận hoặc mức giá bạn chọn đang lệch xa nhịp hiện tại (${cur.close.toFixed(2)}).`;
+      }
+
+      if (questionText && questionText.trim()) {
+        mainText += ` [Hỏi: "${questionText.trim()}"]`;
+      }
+
+      const badge = document.getElementById("askVerdictBadge");
+      if (badge) {
+        badge.textContent = decision;
+        badge.className = "px-3 py-0.5 rounded-full text-xs font-extrabold border " + (
+          decision === "BUY"
+            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+            : decision === "SELL"
+            ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+            : "bg-amber-500/15 text-amber-300 border-amber-500/40"
+        );
+      }
+
+      const confEl = document.getElementById("askConfidenceText");
+      if (confEl) confEl.textContent = `Xác suất: ${conf.toFixed(1)}%`;
+
+      const timeEl = document.getElementById("askTimeText");
+      if (timeEl) timeEl.textContent = `Cập nhật ${formatVnTime()} • Giá ${targetPrice.toFixed(2)}`;
+
+      const mainEl = document.getElementById("askAnswerMain");
+      if (mainEl) mainEl.textContent = mainText;
+
+      const safeEl = document.getElementById("askSafeZoneText");
+      if (safeEl) safeEl.textContent = safeZoneStr;
+
+      const riskEl = document.getElementById("askRiskAlertText");
+      if (riskEl) riskEl.textContent = riskAlertStr;
+
+      const planEl = document.getElementById("askPlanLine");
+      if (planEl) {
+        planEl.textContent = `Khoảng vào: ${zoneStr} | Dừng lỗ (SL): ${sl.toFixed(2)} | Chốt lời (TP1): ${tp1.toFixed(2)}`;
+      }
+    }
+
+    document.getElementById("btnAskNow")?.addEventListener("click", () => {
+      const info = analyzeCurrentMarket();
+      const p = info.cur.close;
+      const askInp = document.getElementById("askPriceInput");
+      if (askInp) askInp.value = p.toFixed(2);
+      const q = document.getElementById("askQuestionInput")?.value || "";
+      answerTradeQuestion(p, q);
+      showNotice(`Đã phân tích gợi ý vào lệnh tại giá ${p.toFixed(2)}.`);
+    });
+
+    document.getElementById("btnUseCurrentPrice")?.addEventListener("click", () => {
+      const info = analyzeCurrentMarket();
+      const p = info.cur.close;
+      const askInp = document.getElementById("askPriceInput");
+      if (askInp) askInp.value = p.toFixed(2);
+      showNotice(`Đã lấy giá hiện tại ${p.toFixed(2)} vào ô giá định đặt lệnh.`);
+    });
+
+    document.getElementById("btnSubmitAsk")?.addEventListener("click", () => {
+      const p = parseFloat(document.getElementById("askPriceInput")?.value);
+      const q = document.getElementById("askQuestionInput")?.value || "";
+      answerTradeQuestion(Number.isNaN(p) ? null : p, q);
+      showNotice("Đã cập nhật câu trả lời BUY / SELL / CHỜ.");
+    });
+
+    document.querySelectorAll(".quick-ask-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.getAttribute("data-quick-ask") || "";
+        const qInp = document.getElementById("askQuestionInput");
+        if (qInp) qInp.value = q;
+        const p = parseFloat(document.getElementById("askPriceInput")?.value);
+        answerTradeQuestion(Number.isNaN(p) ? null : p, q);
+        showNotice("Đã phân tích câu hỏi rủi ro & vùng an toàn.");
+      });
+    });
+
+    document.getElementById("btnPushMt5Tick").addEventListener("click", () => {
+      const o = parseFloat(document.getElementById("mt5OpenInput")?.value);
+      const h = parseFloat(document.getElementById("mt5HighInput")?.value);
+      const l = parseFloat(document.getElementById("mt5LowInput")?.value);
+      const c = parseFloat(document.getElementById("mt5CloseInput")?.value);
+      const t = document.getElementById("mt5TimeInput")?.value || formatVnTime().slice(0, 5);
+      if ([o, h, l, c].some((v) => Number.isNaN(v) || v <= 0)) {
+        showNotice("Vui lòng nhập đủ Open, High, Low, Close hợp lệ từ MetaTrader.");
+        return;
+      }
+      applyMt5Payload({ time: t, open: o, high: h, low: l, close: c }, `Đã cập nhật cây nến M5 theo số liệu MetaTrader (${c.toFixed(2)}).`);
+    });
+
+    document.getElementById("btnApplyMt5Feed").addEventListener("click", () => {
+      const rawText = (document.getElementById("mt5RawFeedInput")?.value || "").trim();
+      if (!rawText) {
+        readMt5StorageFeed(true);
+        return;
+      }
+      try {
+        if (rawText.startsWith("{") || rawText.startsWith("[")) {
+          const parsed = JSON.parse(rawText);
+          if (Array.isArray(parsed)) {
+            applyMt5Payload({ candles: parsed }, `Đã nạp ${parsed.length} cây nến M5 từ JSON MetaTrader.`);
+          } else {
+            applyMt5Payload(parsed, "Đã áp dụng dữ liệu nến M5 từ JSON MetaTrader.");
+          }
+          return;
+        }
+        // Hỗ trợ định dạng CSV ngắn gọn: HH:MM,open,high,low,close
+        const parts = rawText.split(",").map((s) => s.trim());
+        if (parts.length >= 4) {
+          const hasTime = Number.isNaN(parseFloat(parts[0]));
+          const offset = hasTime ? 1 : 0;
+          const t = hasTime ? parts[0] : formatVnTime().slice(0, 5);
+          const o = parseFloat(parts[offset]);
+          const h = parseFloat(parts[offset + 1]);
+          const l = parseFloat(parts[offset + 2]);
+          const c = parseFloat(parts[offset + 3]);
+          if ([o, h, l, c].some((v) => Number.isNaN(v) || v <= 0)) {
+            showNotice("Chuỗi CSV chưa đúng định dạng open,high,low,close.");
+            return;
+          }
+          applyMt5Payload({ time: t, open: o, high: h, low: l, close: c }, `Đã cập nhật nến M5 từ chuỗi CSV (${c.toFixed(2)}).`);
+          return;
+        }
+        showNotice("Không nhận diện được định dạng dữ liệu MT5.");
+      } catch (err) {
+        showNotice("Lỗi đọc dữ liệu MT5: vui lòng kiểm tra lại JSON hoặc CSV.");
+      }
+    });
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === MT5_FEED_STORAGE_KEY && e.newValue) {
+        readMt5StorageFeed(false);
+      }
+    });
+
+    window.addEventListener("message", (e) => {
+      if (e && e.data && typeof e.data === "object") {
+        const dataObj = e.data.type === "MT5_XAUUSD_M5" && e.data.payload ? e.data.payload : e.data;
+        if (dataObj && (typeof dataObj.close === "number" || typeof dataObj.bid === "number" || Array.isArray(dataObj.candles))) {
+          applyMt5Payload(dataObj, "");
+        }
+      }
+    });
+
+    if (mt5BroadcastChannel) {
+      mt5BroadcastChannel.onmessage = (e) => {
+        if (e && e.data) {
+          applyMt5Payload(e.data, "");
+        }
+      };
+    }
+
+    document.getElementById("btnOpenBridgeModal")?.addEventListener("click", () => {
+      const panel = document.getElementById("mt5BridgePanel");
+      if (panel) panel.classList.toggle("hidden");
+    });
+
+    document.getElementById("btnCloseBridgePanel")?.addEventListener("click", () => {
+      const panel = document.getElementById("mt5BridgePanel");
+      if (panel) panel.classList.add("hidden");
+    });
+
+    document.getElementById("btnCopyBridgeSnippet")?.addEventListener("click", () => {
+      const codeText = document.getElementById("mt5BridgeCode")?.textContent || "";
+      if (!codeText) return;
+      const ta = document.createElement("textarea");
+      ta.value = codeText;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showNotice("Đã sao chép mã đẩy dữ liệu từ MetaTrader.");
+      } catch (e) {
+        showNotice("Không tự sao chép được, bạn hãy bôi đen đoạn mã và nhấn Ctrl+C.");
+      }
+      document.body.removeChild(ta);
+    });
+
+    // Gắn toàn bộ sự kiện nút bấm
+    document.getElementById("btnToggleRun").addEventListener("click", () => {
+      isRunning = !isRunning;
+      restartTickLoop();
+      showNotice(isRunning ? "Đã bật lại chế độ chạy nến liên tục." : "Đã tạm dừng chạy nến.");
+    });
+
+    document.getElementById("speedSelect").addEventListener("change", () => {
+      restartTickLoop();
+      showNotice("Đã đổi tốc độ chạy nến.");
+    });
+
+    document.getElementById("volSelect").addEventListener("change", () => {
+      showNotice("Đã đổi biên độ dao động nến.");
+    });
+
+    document.getElementById("capitalInput").addEventListener("input", renderDashboard);
+
+    document.getElementById("btnSyncGold").addEventListener("click", syncInternationalGold);
+
+    document.getElementById("btnSnap3704").addEventListener("click", () => {
+      applyMt5Payload(
+        {
+          time: formatHhMm(getM5SlotStartDate(getVnNow())),
+          open: liveCandle ? liveCandle.open : 3704.00,
+          high: Math.max(liveCandle ? liveCandle.high : 3704.00, 3704.00),
+          low: Math.min(liveCandle ? liveCandle.low : 3704.00, 3704.00),
+          close: 3704.00
+        },
+        "Đã đồng bộ giá nến M5 theo mức 3704.00 trên MetaTrader."
+      );
+    });
+
+    document.getElementById("btnCloseCandleNow").addEventListener("click", () => {
+      closeLiveCandleAndRecord("CHỜ_NẾN");
+      showNotice("Đã đóng nến M5 hiện tại, lưu vào nhật ký và mở nến mới.");
+    });
+
+    document.getElementById("btnMarkUp").addEventListener("click", () => markLastLogActual("TĂNG"));
+    document.getElementById("btnMarkDown").addEventListener("click", () => markLastLogActual("GIẢM"));
+    document.getElementById("btnAutoCheck").addEventListener("click", autoCheckResults);
+
+    document.getElementById("btnExportCsv").addEventListener("click", () => {
+      if (!savedLogs.length) {
+        showNotice("Chưa có dữ liệu nhật ký để xuất CSV.");
+        return;
+      }
+      const header = ["Gio_VN", "Nen", "Close", "EMA20", "EMA50", "RSI", "XS_Vao_Lenh", "AI_Nen_Sau", "Thuc_Te", "Ket_Qua"];
+      const lines = savedLogs.map((r) => [
+        r.time, r.dir, Number(r.close).toFixed(2), Number(r.ema20).toFixed(2),
+        Number(r.ema50).toFixed(2), Number(r.rsi).toFixed(1), Number(r.winProb).toFixed(1),
+        r.ai, r.actual, r.result
+      ].join(","));
+      const blob = new Blob(["\uFEFF" + [header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "xauusd_m5_journal.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showNotice("Đã tải file CSV nhật ký nến M5.");
+    });
+
+    document.getElementById("btnResetAll").addEventListener("click", () => {
+      savedLogs = [];
+      localStorage.removeItem(LOG_STORAGE_KEY);
+      initInitialCandles(3704.00);
+      renderLogs();
+      renderDashboard();
+      answerTradeQuestion(3704.00, "");
+      showNotice("Đã đặt lại biểu đồ về vùng 3704.00 và xóa toàn bộ nhật ký cũ.");
+    });
+
+    document.getElementById("btnCloseNotice").addEventListener("click", () => {
+      document.getElementById("actionNotice").classList.add("hidden");
+    });
+
+    // Tooltip khi hover / chạm biểu đồ
+    const chartBox = document.getElementById("chartBox");
+    const tooltipBox = document.getElementById("tooltipBox");
+    chartBox.addEventListener("mousemove", (e) => {
+      if (!canvasPoints.length) return;
+      const rect = chartBox.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      let best = -1;
+      let bestD = Infinity;
+      canvasPoints.forEach((pt, idx) => {
+        const d = Math.abs(pt.x - mx);
+        if (d < bestD) {
+          bestD = d;
+          best = idx;
+        }
+      });
+      if (best !== -1 && bestD < 28) {
+        hoverIdx = best;
+        const b = canvasPoints[best].bar;
+        tooltipBox.innerHTML = `
+          <div class="font-bold text-amber-300 mb-1">${b.isLive ? "NẾN LIVE" : "Nến " + b.time}</div>
+          <div>Open: <strong>${b.open.toFixed(2)}</strong></div>
+          <div>High: <strong>${b.high.toFixed(2)}</strong></div>
+          <div>Low: <strong>${b.low.toFixed(2)}</strong></div>
+          <div>Close: <strong class="${b.close >= b.open ? 'text-emerald-400' : 'text-rose-400'}">${b.close.toFixed(2)}</strong></div>
+          <div class="text-sky-300 mt-1">EMA20: ${b.ema20.toFixed(2)}</div>
+          <div class="text-purple-300">EMA50: ${b.ema50.toFixed(2)}</div>
+        `;
+        tooltipBox.classList.remove("hidden");
+        const left = Math.min(rect.width - 150, Math.max(8, canvasPoints[best].x + 10));
+        tooltipBox.style.left = `${left}px`;
+        tooltipBox.style.top = "12px";
+      } else {
+        tooltipBox.classList.add("hidden");
+      }
+    });
+    chartBox.addEventListener("mouseleave", () => tooltipBox.classList.add("hidden"));
+
+    window.addEventListener("resize", renderDashboard);
+
+    // Khởi động
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOG_STORAGE_KEY) || "[]");
+      if (Array.isArray(raw)) savedLogs = raw;
+    } catch (e) {
+      savedLogs = [];
+    }
+
+    initInitialCandles(3704.00);
+    renderLogs();
+    renderDashboard();
+    answerTradeQuestion(3704.00, "");
+    updateClockAndM5();
+    clockTimerId = setInterval(updateClockAndM5, 1000);
+    restartTickLoop();
+    readMt5StorageFeed(false);
+  </script>
+</body>
+</html>
